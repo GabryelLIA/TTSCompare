@@ -44,7 +44,7 @@ python main.py --help
 # Run without options to enter interactive mode
 python main.py sample.md
 # This will prompt for:
-# - Voice engine selection (Basic/Enhanced/Festival)
+# - Voice engine selection (Basic/Enhanced/Neural/Festival)
 # - Automatic audio playback after conversion
 # - Fixed settings: EN-US accent, 250 WPM for optimal quality
 ```
@@ -115,7 +115,7 @@ python -c "from src.markdown_processor import MarkdownProcessor; mp = MarkdownPr
 - Speech rate default: 200 WPM (configurable via `--voice-rate`)
 - Volume default: 0.9 (90%)
 - Audio format: WAV (pyttsx3 limitation)
-- Voice quality: 3 levels available (basic, enhanced, festival)
+- Voice quality: 4 levels available (basic, enhanced, neural, festival)
 - Voice accents: US English (en-us), British English (en-gb), Australian English (en-au)
 
 ### Voice Quality Options
@@ -131,10 +131,17 @@ python -c "from src.markdown_processor import MarkdownProcessor; mp = MarkdownPr
 - Reduced robotic sound through lower pitch settings
 - Best balance of quality and speed
 
+**Neural Voice (`--voice-type piper`)** - Highest Quality
+- Neural TTS using Piper engine for exceptional naturalness
+- Human-like speech quality with proper intonation and emotion
+- CPU-efficient neural synthesis (60MB model)
+- Requires Piper models to be downloaded
+- Best option for high-quality, natural-sounding speech
+
 **Festival Voice (`--voice-type festival`)**
-- Highest quality when Festival is installed
-- More natural-sounding speech
-- Slower processing time
+- High-quality traditional synthesis
+- More natural than espeak but less than neural
+- Moderate processing time
 - Requires: `sudo apt-get install festival festvox-kallpc16k`
 
 ### Error Handling
@@ -166,7 +173,8 @@ python main.py sample.md
 # Test different voice qualities
 python main.py sample.md --voice-type basic    # Fast, standard quality
 python main.py sample.md --voice-type enhanced # Natural sound (default)
-python main.py sample.md --voice-type festival # Best quality (if available)
+python main.py sample.md --voice-type piper    # Neural TTS, highest quality
+python main.py sample.md --voice-type festival # Traditional high quality
 
 # Test different accents
 python main.py sample.md --accent en-us  # American English

@@ -21,25 +21,56 @@ def prompt_voice_settings():
     click.echo("1. Basic     - Fast processing, standard quality")
     click.echo("2. Enhanced  - Optimized naturalness (recommended)")
     
+    # Check for neural TTS options
     festival_available = shutil.which('festival') is not None
-    if festival_available:
+    piper_available = False
+    try:
+        import piper
+        piper_models_dir = Path('./piper_models')
+        piper_available = (piper_models_dir / 'en_US-amy-medium.onnx').exists()
+    except ImportError:
+        pass
+    
+    if piper_available:
+        click.echo("3. Neural    - Piper TTS, highest quality neural synthesis")
+        max_choice = 3
+        if festival_available:
+            click.echo("4. Festival  - Traditional high quality")
+            max_choice = 4
+    elif festival_available:
         click.echo("3. Festival  - Highest quality, most natural")
         max_choice = 3
     else:
         click.echo("3. Festival  - (Not available - install: sudo apt-get install festival)")
+        click.echo("4. Neural    - (Not available - Piper models not downloaded)")
         max_choice = 2
     
     while True:
         try:
-            choice = click.prompt("\nSelect voice engine", type=int, default=3 if festival_available else 2)
+            default_choice = 3 if piper_available else (3 if festival_available else 2)
+            choice = click.prompt("\nSelect voice engine", type=int, default=default_choice)
             if 1 <= choice <= max_choice:
                 break
             click.echo(f"Please enter a number between 1 and {max_choice}")
         except click.Abort:
             raise click.ClickException("Aborted by user")
     
-    voice_types = ['basic', 'enhanced', 'festival']
-    voice_type = voice_types[choice - 1]
+    # Map choice to voice type based on availability
+    if choice == 1:
+        voice_type = 'basic'
+    elif choice == 2:
+        voice_type = 'enhanced'
+    elif choice == 3:
+        if piper_available:
+            voice_type = 'piper'
+        elif festival_available:
+            voice_type = 'festival'
+        else:
+            voice_type = 'enhanced'  # Fallback
+    elif choice == 4:
+        voice_type = 'festival'  # Festival when both Piper and Festival are available
+    else:
+        voice_type = 'enhanced'  # Default fallback
     
     # Fixed settings for optimal quality
     accent = 'en-us'  # American English
@@ -102,7 +133,7 @@ def play_audio_file(audio_file: Path):
 @click.option('--voice-rate', '-r', default=200, type=int,
               help='Speech rate (words per minute, default: 200)')
 @click.option('--voice-type', '-t', default='enhanced', 
-              type=click.Choice(['basic', 'enhanced', 'festival'], case_sensitive=False),
+              type=click.Choice(['basic', 'enhanced', 'festival', 'piper'], case_sensitive=False),
               help='Voice quality type (default: enhanced)')
 @click.option('--accent', '-a', default='en-us',
               type=click.Choice(['en-us', 'en-gb', 'en-au'], case_sensitive=False),

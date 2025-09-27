@@ -6,8 +6,19 @@ import pyttsx3
 import subprocess
 import platform
 import shutil
+import json
+import wave
+import numpy as np
 from pathlib import Path
 from typing import Optional
+
+# Optional Piper TTS imports
+try:
+    import piper
+    import onnxruntime as ort
+    PIPER_AVAILABLE = True
+except ImportError:
+    PIPER_AVAILABLE = False
 
 
 class TTSEngine:
@@ -105,11 +116,13 @@ class TTSEngine:
         """
         Use espeak directly for Linux systems with enhanced voice quality.
         """
-        # Check if Festival is available for higher quality
-        if self.voice_type == 'festival' and shutil.which('festival'):
+        # Check for neural TTS options first
+        if self.voice_type == 'piper' and PIPER_AVAILABLE:
+            return self._text_to_audio_piper(text, output_file)
+        elif self.voice_type == 'festival' and shutil.which('festival'):
             return self._text_to_audio_festival(text, output_file)
-        elif self.voice_type == 'festival':
-            # Festival requested but not available, fall back to enhanced espeak
+        elif self.voice_type in ['piper', 'festival']:
+            # Neural/Festival requested but not available, fall back to enhanced espeak
             pass
         
         # Calculate espeak speed from our rate (pyttsx3 rate to espeak speed)
@@ -200,6 +213,54 @@ class TTSEngine:
         
         if process.returncode != 0:
             raise Exception(f"Festival failed: {stderr}")
+    
+    def _text_to_audio_piper(self, text: str, output_file: Path):
+        """
+        Use Piper neural TTS for highest quality speech synthesis.
+        """
+        try:
+            # Path to Piper model files
+            piper_models_dir = Path('./piper_models')
+            model_path = piper_models_dir / 'en_US-amy-medium.onnx'
+            config_path = piper_models_dir / 'en_US-amy-medium.onnx.json'
+            
+            # Check if model files exist
+            if not model_path.exists() or not config_path.exists():
+                raise Exception(f"Piper model files not found. Please run the model download script.")
+            
+            # Load config
+            with open(config_path, 'r') as f:
+                config_dict = json.load(f)
+            
+            config = piper.PiperConfig.from_dict(config_dict)
+            
+            # Create ONNX session
+            session = ort.InferenceSession(str(model_path))
+            
+            # Create Piper voice
+            voice = piper.PiperVoice(session, config)
+            
+            # Synthesize speech
+            audio_chunks = []
+            sample_rate = None
+            
+            for chunk in voice.synthesize(text):
+                audio_chunks.append(chunk.audio_int16_array)
+                if sample_rate is None:
+                    sample_rate = chunk.sample_rate
+            
+            # Combine audio chunks
+            audio = np.concatenate(audio_chunks)
+            
+            # Save to WAV file
+            with wave.open(str(output_file), 'wb') as wav_file:
+                wav_file.setnchannels(1)  # Mono
+                wav_file.setsampwidth(2)  # 16-bit
+                wav_file.setframerate(sample_rate)
+                wav_file.writeframes(audio.tobytes())
+                
+        except Exception as e:
+            raise Exception(f"Piper TTS failed: {e}")
     
     def _text_to_audio_pyttsx3(self, text: str, output_file: Path):
         """
