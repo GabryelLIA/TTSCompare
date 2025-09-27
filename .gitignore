@@ -43,3 +43,6 @@ output/*.ogg
 # OS
 .DS_Store
 Thumbs.db
+
+# Models
+piper_models/*.onnx
