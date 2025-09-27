@@ -41,30 +41,30 @@ def prompt_voice_settings():
     
     option_num = 3
     
-    if dia_available:
-        click.echo(f"{option_num}. Dia        - Advanced neural TTS, state-of-the-art quality")
-        max_choice = option_num
-        option_num += 1
-    
-    if piper_available:
-        click.echo(f"{option_num}. Neural    - Piper TTS, high quality neural synthesis")
-        max_choice = option_num
-        option_num += 1
-        
     if festival_available:
         click.echo(f"{option_num}. Festival  - Traditional high quality")
         max_choice = option_num
         option_num += 1
     
+    if piper_available:
+        click.echo(f"{option_num}. Piper     - Neural TTS, high quality synthesis")
+        max_choice = option_num
+        option_num += 1
+        
+    if dia_available:
+        click.echo(f"{option_num}. Dia       - Advanced neural TTS, state-of-the-art quality")
+        max_choice = option_num
+        option_num += 1
+    
     # Show unavailable options
-    if not dia_available:
-        click.echo(f"{option_num}. Dia        - (Not available - install: pip install git+https://github.com/nari-labs/dia.git)")
-        option_num += 1
-    if not piper_available:
-        click.echo(f"{option_num}. Neural    - (Not available - Piper models not downloaded)")
-        option_num += 1
     if not festival_available:
         click.echo(f"{option_num}. Festival  - (Not available - install: sudo apt-get install festival)")
+        option_num += 1
+    if not piper_available:
+        click.echo(f"{option_num}. Piper     - (Not available - Piper models not downloaded)")
+        option_num += 1
+    if not dia_available:
+        click.echo(f"{option_num}. Dia       - (Not available - install: pip install git+https://github.com/nari-labs/dia.git)")
         option_num += 1
         
     if max_choice == 2:  # Only basic and enhanced are available
@@ -72,7 +72,7 @@ def prompt_voice_settings():
     
     while True:
         try:
-            default_choice = 3 if dia_available else (4 if piper_available else (5 if festival_available else 2))
+            default_choice = 3 if festival_available else (4 if piper_available else (5 if dia_available else 2))
             choice = click.prompt("\nSelect voice engine", type=int, default=default_choice)
             if 1 <= choice <= max_choice:
                 break
@@ -80,31 +80,36 @@ def prompt_voice_settings():
         except click.Abort:
             raise click.ClickException("Aborted by user")
     
-    # Map choice to voice type based on availability
+    # Map choice to voice type based on availability and new order: Basic, Enhanced, Festival, Piper, Dia
     if choice == 1:
         voice_type = 'basic'
     elif choice == 2:
         voice_type = 'enhanced'
     elif choice == 3:
-        if dia_available:
-            voice_type = 'dia'
+        if festival_available:
+            voice_type = 'festival'
         elif piper_available:
             voice_type = 'piper'
-        elif festival_available:
-            voice_type = 'festival'
+        elif dia_available:
+            voice_type = 'dia'
         else:
             voice_type = 'enhanced'  # Fallback
     elif choice == 4:
-        if dia_available and piper_available:
+        if festival_available and piper_available:
             voice_type = 'piper'
-        elif dia_available and festival_available:
-            voice_type = 'festival'
-        elif piper_available and festival_available:
-            voice_type = 'festival'
+        elif festival_available and dia_available:
+            voice_type = 'dia'
+        elif piper_available and dia_available:
+            voice_type = 'dia'
         else:
             voice_type = 'enhanced'  # Fallback
     elif choice == 5:
-        voice_type = 'festival'  # When all three neural options are available
+        if festival_available and piper_available and dia_available:
+            voice_type = 'dia'
+        elif piper_available and dia_available:
+            voice_type = 'dia'
+        else:
+            voice_type = 'enhanced'  # Fallback
     else:
         voice_type = 'enhanced'  # Default fallback
     
