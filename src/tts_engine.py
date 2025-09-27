@@ -108,6 +108,9 @@ class TTSEngine:
         # Check if Festival is available for higher quality
         if self.voice_type == 'festival' and shutil.which('festival'):
             return self._text_to_audio_festival(text, output_file)
+        elif self.voice_type == 'festival':
+            # Festival requested but not available, fall back to enhanced espeak
+            pass
         
         # Calculate espeak speed from our rate (pyttsx3 rate to espeak speed)
         # pyttsx3 default is around 200 WPM, espeak default is 160 WPM
@@ -156,7 +159,13 @@ class TTSEngine:
             })
         elif self.voice_type == 'enhanced':
             # Use optimized parameters for natural speech
-            if self.accent == 'en-gb':
+            if self.accent == 'en-us':
+                params.update({
+                    'pitch': 42,   # Slightly lower than default for more natural sound
+                    'gap': 6,      # Small gaps for better pacing
+                    'capital': 3   # Less emphasis on capitals
+                })
+            elif self.accent == 'en-gb':
                 params.update({
                     'pitch': 35,   # Slightly lower for British accent
                     'gap': 10      # More pauses for clarity
