@@ -4,7 +4,6 @@ Markdown processor for extracting text content from .md files
 
 import re
 from pathlib import Path
-from typing import str
 import markdown
 
 

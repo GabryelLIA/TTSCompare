@@ -3,6 +3,9 @@ Text-to-Speech engine using pyttsx3 for local TTS conversion
 """
 
 import pyttsx3
+import subprocess
+import platform
+import shutil
 from pathlib import Path
 from typing import Optional
 
@@ -79,11 +82,12 @@ class TTSEngine:
             # Ensure output directory exists
             output_file.parent.mkdir(parents=True, exist_ok=True)
             
-            # Save to file
-            self.engine.save_to_file(text, str(output_file))
-            
-            # Process the speech conversion
-            self.engine.runAndWait()
+            # On Linux, use espeak directly as pyttsx3's save_to_file is unreliable
+            if platform.system() == "Linux" and shutil.which("espeak"):
+                self._text_to_audio_espeak(text, output_file)
+            else:
+                # Use pyttsx3 for other platforms
+                self._text_to_audio_pyttsx3(text, output_file)
             
             # Verify file was created
             if not output_file.exists():
@@ -91,6 +95,39 @@ class TTSEngine:
                 
         except Exception as e:
             raise Exception(f"Failed to convert text to audio: {e}")
+    
+    def _text_to_audio_espeak(self, text: str, output_file: Path):
+        """
+        Use espeak directly for Linux systems.
+        """
+        # Calculate espeak speed from our rate (pyttsx3 rate to espeak speed)
+        # pyttsx3 default is around 200 WPM, espeak default is 160 WPM
+        espeak_speed = max(80, min(500, int(self.rate * 0.8)))  # Convert and clamp
+        
+        # Build espeak command
+        cmd = [
+            "espeak",
+            "-s", str(espeak_speed),  # Speed in words per minute
+            "-a", str(int(self.volume * 200)),  # Amplitude (0-200, we scale our 0-1 range)
+            "-w", str(output_file),  # Write to wav file
+            text
+        ]
+        
+        # Run espeak command
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        
+        if result.returncode != 0:
+            raise Exception(f"espeak failed: {result.stderr}")
+    
+    def _text_to_audio_pyttsx3(self, text: str, output_file: Path):
+        """
+        Use pyttsx3 for non-Linux systems.
+        """
+        # Save to file
+        self.engine.save_to_file(text, str(output_file))
+        
+        # Process the speech conversion
+        self.engine.runAndWait()
     
     def speak_text(self, text: str):
         """
