@@ -24,6 +24,8 @@ def prompt_voice_settings():
     # Check for neural TTS options
     festival_available = shutil.which('festival') is not None
     piper_available = False
+    dia_available = False
+    
     try:
         import piper
         piper_models_dir = Path('./piper_models')
@@ -31,23 +33,46 @@ def prompt_voice_settings():
     except ImportError:
         pass
     
+    try:
+        import dia
+        dia_available = True
+    except ImportError:
+        pass
+    
+    option_num = 3
+    
+    if dia_available:
+        click.echo(f"{option_num}. Dia        - Advanced neural TTS, state-of-the-art quality")
+        max_choice = option_num
+        option_num += 1
+    
     if piper_available:
-        click.echo("3. Neural    - Piper TTS, highest quality neural synthesis")
-        max_choice = 3
-        if festival_available:
-            click.echo("4. Festival  - Traditional high quality")
-            max_choice = 4
-    elif festival_available:
-        click.echo("3. Festival  - Highest quality, most natural")
-        max_choice = 3
-    else:
-        click.echo("3. Festival  - (Not available - install: sudo apt-get install festival)")
-        click.echo("4. Neural    - (Not available - Piper models not downloaded)")
+        click.echo(f"{option_num}. Neural    - Piper TTS, high quality neural synthesis")
+        max_choice = option_num
+        option_num += 1
+        
+    if festival_available:
+        click.echo(f"{option_num}. Festival  - Traditional high quality")
+        max_choice = option_num
+        option_num += 1
+    
+    # Show unavailable options
+    if not dia_available:
+        click.echo(f"{option_num}. Dia        - (Not available - install: pip install git+https://github.com/nari-labs/dia.git)")
+        option_num += 1
+    if not piper_available:
+        click.echo(f"{option_num}. Neural    - (Not available - Piper models not downloaded)")
+        option_num += 1
+    if not festival_available:
+        click.echo(f"{option_num}. Festival  - (Not available - install: sudo apt-get install festival)")
+        option_num += 1
+        
+    if max_choice == 2:  # Only basic and enhanced are available
         max_choice = 2
     
     while True:
         try:
-            default_choice = 3 if piper_available else (3 if festival_available else 2)
+            default_choice = 3 if dia_available else (4 if piper_available else (5 if festival_available else 2))
             choice = click.prompt("\nSelect voice engine", type=int, default=default_choice)
             if 1 <= choice <= max_choice:
                 break
@@ -61,14 +86,25 @@ def prompt_voice_settings():
     elif choice == 2:
         voice_type = 'enhanced'
     elif choice == 3:
-        if piper_available:
+        if dia_available:
+            voice_type = 'dia'
+        elif piper_available:
             voice_type = 'piper'
         elif festival_available:
             voice_type = 'festival'
         else:
             voice_type = 'enhanced'  # Fallback
     elif choice == 4:
-        voice_type = 'festival'  # Festival when both Piper and Festival are available
+        if dia_available and piper_available:
+            voice_type = 'piper'
+        elif dia_available and festival_available:
+            voice_type = 'festival'
+        elif piper_available and festival_available:
+            voice_type = 'festival'
+        else:
+            voice_type = 'enhanced'  # Fallback
+    elif choice == 5:
+        voice_type = 'festival'  # When all three neural options are available
     else:
         voice_type = 'enhanced'  # Default fallback
     
@@ -133,7 +169,7 @@ def play_audio_file(audio_file: Path):
 @click.option('--voice-rate', '-r', default=200, type=int,
               help='Speech rate (words per minute, default: 200)')
 @click.option('--voice-type', '-t', default='enhanced', 
-              type=click.Choice(['basic', 'enhanced', 'festival', 'piper'], case_sensitive=False),
+              type=click.Choice(['basic', 'enhanced', 'festival', 'piper', 'dia'], case_sensitive=False),
               help='Voice quality type (default: enhanced)')
 @click.option('--accent', '-a', default='en-us',
               type=click.Choice(['en-us', 'en-gb', 'en-au'], case_sensitive=False),

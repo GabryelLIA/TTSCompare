@@ -20,6 +20,15 @@ try:
 except ImportError:
     PIPER_AVAILABLE = False
 
+# Optional Dia TTS imports
+try:
+    import dia
+    import torch
+    import numpy as np
+    DIA_AVAILABLE = True
+except ImportError:
+    DIA_AVAILABLE = False
+
 
 class TTSEngine:
     """Local Text-to-Speech engine wrapper using pyttsx3."""
@@ -42,6 +51,7 @@ class TTSEngine:
         self.voice_id = voice_id
         self.voice_type = voice_type
         self.accent = accent
+        self.dia_model = None  # Will be loaded on first use for Dia TTS
         
         # Configure the engine
         self._configure_engine()
@@ -117,12 +127,14 @@ class TTSEngine:
         Use espeak directly for Linux systems with enhanced voice quality.
         """
         # Check for neural TTS options first
-        if self.voice_type == 'piper' and PIPER_AVAILABLE:
+        if self.voice_type == 'dia' and DIA_AVAILABLE:
+            return self._text_to_audio_dia(text, output_file)
+        elif self.voice_type == 'piper' and PIPER_AVAILABLE:
             return self._text_to_audio_piper(text, output_file)
         elif self.voice_type == 'festival' and shutil.which('festival'):
             return self._text_to_audio_festival(text, output_file)
-        elif self.voice_type in ['piper', 'festival']:
-            # Neural/Festival requested but not available, fall back to enhanced espeak
+        elif self.voice_type in ['dia', 'piper', 'festival']:
+            # Neural/Festival/Dia requested but not available, fall back to enhanced espeak
             pass
         
         # Calculate espeak speed from our rate (pyttsx3 rate to espeak speed)
@@ -261,6 +273,39 @@ class TTSEngine:
                 
         except Exception as e:
             raise Exception(f"Piper TTS failed: {e}")
+    
+    def _text_to_audio_dia(self, text: str, output_file: Path):
+        """
+        Use Dia neural TTS for highest quality speech synthesis.
+        """
+        try:
+            # Load Dia model on first use
+            if self.dia_model is None:
+                print("Loading Dia TTS model (this may take a moment)...")
+                self.dia_model = dia.Dia.from_pretrained(
+                    'nari-labs/Dia-1.6B-0626',
+                    device=torch.device('cpu'),  # Use CPU to avoid GPU memory issues
+                    compute_dtype='float32'      # Use float32 for CPU compatibility
+                )
+                print("Dia model loaded successfully!")
+            
+            # Generate audio using Dia
+            print("Synthesizing speech with Dia TTS...")
+            audio_array = self.dia_model.generate(
+                text,
+                max_tokens=3072,      # Maximum length for generation
+                cfg_scale=3.0,        # Classifier-free guidance scale
+                temperature=1.2,      # Sampling temperature
+                top_p=0.95,          # Nucleus sampling
+                verbose=True         # Show generation progress
+            )
+            
+            # Save the generated audio
+            self.dia_model.save_audio(str(output_file), audio_array)
+            print(f"Audio saved to {output_file}")
+                
+        except Exception as e:
+            raise Exception(f"Dia TTS failed: {e}")
     
     def _text_to_audio_pyttsx3(self, text: str, output_file: Path):
         """
