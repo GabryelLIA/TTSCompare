@@ -23,11 +23,17 @@ sudo apt-get install espeak espeak-data libespeak1 libespeak-dev
 
 ### Basic Usage
 ```bash
-# Convert markdown to audio
+# Convert markdown to audio (default: enhanced quality, US accent)
 python main.py sample.md
 
 # Convert with custom settings
 python main.py README.md --output docs/readme_audio.wav --voice-rate 180
+
+# Convert with enhanced British accent
+python main.py sample.md --voice-type enhanced --accent en-gb
+
+# Convert with basic quality for faster processing
+python main.py sample.md --voice-type basic --accent en-us
 
 # Show help
 python main.py --help
@@ -99,7 +105,27 @@ python -c "from src.markdown_processor import MarkdownProcessor; mp = MarkdownPr
 - Speech rate default: 200 WPM (configurable via `--voice-rate`)
 - Volume default: 0.9 (90%)
 - Audio format: WAV (pyttsx3 limitation)
-- Voice selection: Uses system default unless specified
+- Voice quality: 3 levels available (basic, enhanced, festival)
+- Voice accents: US English (en-us), British English (en-gb), Australian English (en-au)
+
+### Voice Quality Options
+
+**Basic Voice (`--voice-type basic`)**
+- Fastest processing
+- Standard espeak quality
+- Suitable for quick testing and drafts
+
+**Enhanced Voice (`--voice-type enhanced`)** - Default
+- Improved naturalness with optimized pitch and pacing
+- Small gaps between words for better clarity
+- Reduced robotic sound through lower pitch settings
+- Best balance of quality and speed
+
+**Festival Voice (`--voice-type festival`)**
+- Highest quality when Festival is installed
+- More natural-sounding speech
+- Slower processing time
+- Requires: `sudo apt-get install festival festvox-kallpc16k`
 
 ### Error Handling
 - All modules implement comprehensive exception handling
@@ -124,8 +150,18 @@ python -c "from src.markdown_processor import MarkdownProcessor; mp = MarkdownPr
 
 ### Manual Testing
 ```bash
-# Test with sample file
+# Test with sample file (default enhanced quality)
 python main.py sample.md
+
+# Test different voice qualities
+python main.py sample.md --voice-type basic    # Fast, standard quality
+python main.py sample.md --voice-type enhanced # Natural sound (default)
+python main.py sample.md --voice-type festival # Best quality (if available)
+
+# Test different accents
+python main.py sample.md --accent en-us  # American English
+python main.py sample.md --accent en-gb  # British English
+python main.py sample.md --accent en-au  # Australian English
 
 # Test different speech rates
 python main.py sample.md --voice-rate 100  # Slow
@@ -133,6 +169,9 @@ python main.py sample.md --voice-rate 300  # Fast
 
 # Test output path handling
 python main.py README.md --output test_audio.wav
+
+# Combine quality options
+python main.py sample.md --voice-type enhanced --accent en-gb --voice-rate 180
 ```
 
 ### Debugging Audio Issues

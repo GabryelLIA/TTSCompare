@@ -13,7 +13,8 @@ from typing import Optional
 class TTSEngine:
     """Local Text-to-Speech engine wrapper using pyttsx3."""
     
-    def __init__(self, rate: int = 200, volume: float = 0.9, voice_id: Optional[str] = None):
+    def __init__(self, rate: int = 200, volume: float = 0.9, voice_id: Optional[str] = None, 
+                 voice_type: str = 'enhanced', accent: str = 'en-us'):
         """
         Initialize the TTS engine.
         
@@ -21,11 +22,15 @@ class TTSEngine:
             rate: Speech rate in words per minute (default: 200)
             volume: Volume level from 0.0 to 1.0 (default: 0.9)
             voice_id: Specific voice ID to use (default: None - use system default)
+            voice_type: Voice quality type ('basic', 'enhanced', 'festival') (default: 'enhanced')
+            accent: Voice accent ('en-us', 'en-gb', 'en-au') (default: 'en-us')
         """
         self.engine = pyttsx3.init()
         self.rate = rate
         self.volume = volume
         self.voice_id = voice_id
+        self.voice_type = voice_type
+        self.accent = accent
         
         # Configure the engine
         self._configure_engine()
@@ -98,18 +103,29 @@ class TTSEngine:
     
     def _text_to_audio_espeak(self, text: str, output_file: Path):
         """
-        Use espeak directly for Linux systems.
+        Use espeak directly for Linux systems with enhanced voice quality.
         """
+        # Check if Festival is available for higher quality
+        if self.voice_type == 'festival' and shutil.which('festival'):
+            return self._text_to_audio_festival(text, output_file)
+        
         # Calculate espeak speed from our rate (pyttsx3 rate to espeak speed)
         # pyttsx3 default is around 200 WPM, espeak default is 160 WPM
         espeak_speed = max(80, min(500, int(self.rate * 0.8)))  # Convert and clamp
         
-        # Build espeak command
+        # Voice quality parameters based on voice_type
+        voice_params = self._get_espeak_voice_params()
+        
+        # Build espeak command with enhanced parameters
         cmd = [
             "espeak",
-            "-s", str(espeak_speed),  # Speed in words per minute
-            "-a", str(int(self.volume * 200)),  # Amplitude (0-200, we scale our 0-1 range)
-            "-w", str(output_file),  # Write to wav file
+            "-v", voice_params['voice'],  # Voice/accent selection
+            "-s", str(espeak_speed),      # Speed in words per minute
+            "-a", str(int(self.volume * 200)),  # Amplitude (0-200)
+            "-p", str(voice_params['pitch']),   # Pitch (0-99)
+            "-g", str(voice_params['gap']),     # Gap between words (ms)
+            "-k", str(voice_params['capital']), # Capital letter emphasis
+            "-w", str(output_file),       # Write to wav file
             text
         ]
         
@@ -118,6 +134,63 @@ class TTSEngine:
         
         if result.returncode != 0:
             raise Exception(f"espeak failed: {result.stderr}")
+    
+    def _get_espeak_voice_params(self) -> dict:
+        """
+        Get optimized espeak parameters based on voice_type and accent.
+        """
+        # Base parameters for enhanced quality
+        params = {
+            'voice': self.accent,
+            'pitch': 40,      # Slightly lower pitch sounds more natural
+            'gap': 8,         # Small gaps between words for clarity
+            'capital': 5      # Moderate emphasis on capitals
+        }
+        
+        # Adjust based on voice type
+        if self.voice_type == 'basic':
+            params.update({
+                'pitch': 50,   # Default pitch
+                'gap': 0,      # No extra gaps
+                'capital': 20  # Default capital handling
+            })
+        elif self.voice_type == 'enhanced':
+            # Use optimized parameters for natural speech
+            if self.accent == 'en-gb':
+                params.update({
+                    'pitch': 35,   # Slightly lower for British accent
+                    'gap': 10      # More pauses for clarity
+                })
+            elif self.accent == 'en-au':
+                params.update({
+                    'voice': 'en',  # Use default English for Australian
+                    'pitch': 38
+                })
+        
+        return params
+    
+    def _text_to_audio_festival(self, text: str, output_file: Path):
+        """
+        Use Festival for higher quality speech synthesis (when available).
+        """
+        # Escape quotes in text for Festival and clean up
+        escaped_text = text.replace('"', '\\"').replace('\n', ' ').replace('\r', ' ')
+        
+        # Create Festival script for file output using correct API
+        festival_script = f'''(begin
+  (voice_kal_diphone)
+  (set! utt1 (SynthText "{escaped_text}"))
+  (utt.save.wave utt1 "{output_file}"))
+'''
+        
+        # Run Festival with script
+        process = subprocess.Popen(['festival'], stdin=subprocess.PIPE, 
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 text=True)
+        stdout, stderr = process.communicate(festival_script, timeout=300)
+        
+        if process.returncode != 0:
+            raise Exception(f"Festival failed: {stderr}")
     
     def _text_to_audio_pyttsx3(self, text: str, output_file: Path):
         """

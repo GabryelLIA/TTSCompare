@@ -15,7 +15,13 @@ from src.tts_engine import TTSEngine
               help='Output audio file path (default: output/audio.wav)')
 @click.option('--voice-rate', '-r', default=200, type=int,
               help='Speech rate (words per minute, default: 200)')
-def main(markdown_file: Path, output: Path, voice_rate: int):
+@click.option('--voice-type', '-t', default='enhanced', 
+              type=click.Choice(['basic', 'enhanced', 'festival'], case_sensitive=False),
+              help='Voice quality type (default: enhanced)')
+@click.option('--accent', '-a', default='en-us',
+              type=click.Choice(['en-us', 'en-gb', 'en-au'], case_sensitive=False),
+              help='Voice accent (default: en-us)')
+def main(markdown_file: Path, output: Path, voice_rate: int, voice_type: str, accent: str):
     """Convert markdown file to audio using local TTS."""
     
     # Set default output if not provided
@@ -39,8 +45,8 @@ def main(markdown_file: Path, output: Path, voice_rate: int):
         click.echo(f"Extracted {len(text_content)} characters of text")
         
         # Convert to speech
-        tts_engine = TTSEngine(rate=voice_rate)
-        click.echo("Converting text to speech...")
+        tts_engine = TTSEngine(rate=voice_rate, voice_type=voice_type.lower(), accent=accent.lower())
+        click.echo(f"Converting text to speech using {voice_type} voice with {accent} accent...")
         tts_engine.text_to_audio(text_content, output)
         
         click.echo(f"Audio file saved: {output}")
