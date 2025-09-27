@@ -23,20 +23,31 @@ sudo apt-get install espeak espeak-data libespeak1 libespeak-dev
 
 ### Basic Usage
 ```bash
-# Convert markdown to audio (default: enhanced quality, US accent)
+# Interactive mode - prompts for voice settings and plays audio
 python main.py sample.md
 
-# Convert with custom settings
-python main.py README.md --output docs/readme_audio.wav --voice-rate 180
+# Convert with specific settings
+python main.py README.md --voice-type festival --accent en-gb --voice-rate 180
 
-# Convert with enhanced British accent
-python main.py sample.md --voice-type enhanced --accent en-gb
+# Convert and play audio
+python main.py sample.md --voice-type festival --play
 
-# Convert with basic quality for faster processing
-python main.py sample.md --voice-type basic --accent en-us
+# Explicit interactive mode
+python main.py sample.md --interactive
 
 # Show help
 python main.py --help
+```
+
+### Interactive Mode
+```bash
+# Run without options to enter interactive mode
+python main.py sample.md
+# This will prompt for:
+# - Voice engine selection (Basic/Enhanced/Festival)
+# - Accent choice (en-us/en-gb/en-au)
+# - Speech rate (80-400 WPM)
+# - Automatic audio playback after conversion
 ```
 
 ### Development Commands

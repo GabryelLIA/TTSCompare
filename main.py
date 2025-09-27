@@ -4,9 +4,122 @@ TTSToPaste - A local TTS application for converting markdown files to audio
 """
 
 import click
+import subprocess
+import shutil
 from pathlib import Path
 from src.markdown_processor import MarkdownProcessor
 from src.tts_engine import TTSEngine
+
+
+def prompt_voice_settings():
+    """Prompt user for voice settings interactively."""
+    click.echo("\n🎤 Voice Engine Selection")
+    click.echo("═" * 30)
+    
+    # Voice type selection
+    click.echo("\nAvailable voice engines:")
+    click.echo("1. Basic     - Fast processing, standard quality")
+    click.echo("2. Enhanced  - Optimized naturalness (recommended)")
+    
+    festival_available = shutil.which('festival') is not None
+    if festival_available:
+        click.echo("3. Festival  - Highest quality, most natural")
+        max_choice = 3
+    else:
+        click.echo("3. Festival  - (Not available - install: sudo apt-get install festival)")
+        max_choice = 2
+    
+    while True:
+        try:
+            choice = click.prompt("\nSelect voice engine", type=int, default=2)
+            if 1 <= choice <= max_choice:
+                break
+            click.echo(f"Please enter a number between 1 and {max_choice}")
+        except click.Abort:
+            raise click.ClickException("Aborted by user")
+    
+    voice_types = ['basic', 'enhanced', 'festival']
+    voice_type = voice_types[choice - 1]
+    
+    # Accent selection
+    click.echo("\nAvailable accents:")
+    click.echo("1. en-us - American English")
+    click.echo("2. en-gb - British English")
+    click.echo("3. en-au - Australian English")
+    
+    while True:
+        try:
+            accent_choice = click.prompt("\nSelect accent", type=int, default=1)
+            if 1 <= accent_choice <= 3:
+                break
+            click.echo("Please enter 1, 2, or 3")
+        except click.Abort:
+            raise click.ClickException("Aborted by user")
+    
+    accents = ['en-us', 'en-gb', 'en-au']
+    accent = accents[accent_choice - 1]
+    
+    # Voice rate selection
+    click.echo("\nSpeech rate options:")
+    click.echo("• Slow: 120-150 WPM")
+    click.echo("• Normal: 180-200 WPM")
+    click.echo("• Fast: 220-250 WPM")
+    
+    try:
+        voice_rate = click.prompt("\nEnter speech rate in words per minute", type=int, default=180)
+        if voice_rate < 80:
+            voice_rate = 80
+        elif voice_rate > 400:
+            voice_rate = 400
+    except click.Abort:
+        raise click.ClickException("Aborted by user")
+    
+    return voice_type, accent, voice_rate
+
+
+def play_audio_file(audio_file: Path):
+    """Play audio file using system audio player."""
+    if not audio_file.exists():
+        click.echo(f"Audio file not found: {audio_file}")
+        return False
+    
+    # Try different audio players available on Linux
+    players = ['paplay', 'aplay', 'play', 'ffplay', 'mplayer', 'vlc']
+    
+    for player in players:
+        if shutil.which(player):
+            try:
+                if player == 'paplay':
+                    # PulseAudio player (most common on Ubuntu)
+                    subprocess.run([player, str(audio_file)], check=True, 
+                                 capture_output=True)
+                elif player == 'aplay':
+                    # ALSA player
+                    subprocess.run([player, str(audio_file)], check=True,
+                                 capture_output=True)
+                elif player == 'play':
+                    # SoX player
+                    subprocess.run([player, str(audio_file)], check=True,
+                                 capture_output=True)
+                elif player == 'ffplay':
+                    # FFmpeg player (quiet mode)
+                    subprocess.run([player, '-nodisp', '-autoexit', str(audio_file)], 
+                                 check=True, capture_output=True)
+                elif player in ['mplayer', 'vlc']:
+                    # Media players
+                    subprocess.run([player, str(audio_file)], check=True,
+                                 capture_output=True)
+                
+                click.echo(f"🔊 Playing audio with {player}...")
+                return True
+            except subprocess.CalledProcessError:
+                continue
+            except FileNotFoundError:
+                continue
+    
+    click.echo("⚠️  No suitable audio player found. Install one of: paplay, aplay, play, ffplay")
+    click.echo(f"   Audio file saved at: {audio_file}")
+    return False
 
 
 @click.command()
@@ -21,8 +134,23 @@ from src.tts_engine import TTSEngine
 @click.option('--accent', '-a', default='en-us',
               type=click.Choice(['en-us', 'en-gb', 'en-au'], case_sensitive=False),
               help='Voice accent (default: en-us)')
-def main(markdown_file: Path, output: Path, voice_rate: int, voice_type: str, accent: str):
+@click.option('--interactive', '-i', is_flag=True,
+              help='Interactive mode: prompt for voice settings and play audio')
+@click.option('--play', '-p', is_flag=True,
+              help='Play audio file after conversion')
+def main(markdown_file: Path, output: Path, voice_rate: int, voice_type: str, accent: str, interactive: bool, play: bool):
     """Convert markdown file to audio using local TTS."""
+    
+    # Handle interactive mode
+    if interactive or (not any([voice_type != 'enhanced', accent != 'en-us', voice_rate != 200])):
+        # If user just ran "python main.py file.md" without options, enable interactive mode
+        if not interactive and voice_type == 'enhanced' and accent == 'en-us' and voice_rate == 200:
+            click.echo("💡 No voice options specified. Entering interactive mode...")
+            interactive = True
+        
+        if interactive:
+            voice_type, accent, voice_rate = prompt_voice_settings()
+            play = True  # Auto-enable playback in interactive mode
     
     # Set default output if not provided
     if not output:
@@ -31,7 +159,7 @@ def main(markdown_file: Path, output: Path, voice_rate: int, voice_type: str, ac
     # Ensure output directory exists
     output.parent.mkdir(parents=True, exist_ok=True)
     
-    click.echo(f"Processing markdown file: {markdown_file}")
+    click.echo(f"\n📄 Processing markdown file: {markdown_file}")
     
     try:
         # Process markdown file
@@ -46,11 +174,19 @@ def main(markdown_file: Path, output: Path, voice_rate: int, voice_type: str, ac
         
         # Convert to speech
         tts_engine = TTSEngine(rate=voice_rate, voice_type=voice_type.lower(), accent=accent.lower())
-        click.echo(f"Converting text to speech using {voice_type} voice with {accent} accent...")
+        click.echo(f"\n🎤 Converting text to speech using {voice_type} voice with {accent} accent...")
         tts_engine.text_to_audio(text_content, output)
         
-        click.echo(f"Audio file saved: {output}")
-        click.echo("Done!")
+        click.echo(f"✅ Audio file saved: {output}")
+        
+        # Play audio if requested or in interactive mode
+        if play:
+            click.echo("\n🎵 Playing audio...")
+            success = play_audio_file(output)
+            if success:
+                click.echo("✨ Playback completed!")
+        
+        click.echo("\n🎉 Done!")
         
     except Exception as e:
         click.echo(f"Error: {e}", err=True)
