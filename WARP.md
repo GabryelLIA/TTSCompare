@@ -45,9 +45,8 @@ python main.py --help
 python main.py sample.md
 # This will prompt for:
 # - Voice engine selection (Basic/Enhanced/Festival)
-# - Accent choice (en-us/en-gb/en-au)
-# - Speech rate (80-400 WPM)
 # - Automatic audio playback after conversion
+# - Fixed settings: EN-US accent, 250 WPM for optimal quality
 ```
 
 ### Development Commands

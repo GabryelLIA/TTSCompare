@@ -12,7 +12,7 @@ from src.tts_engine import TTSEngine
 
 
 def prompt_voice_settings():
-    """Prompt user for voice settings interactively."""
+    """Prompt user for voice engine selection with fixed accent and speed."""
     click.echo("\n🎤 Voice Engine Selection")
     click.echo("═" * 30)
     
@@ -31,7 +31,7 @@ def prompt_voice_settings():
     
     while True:
         try:
-            choice = click.prompt("\nSelect voice engine", type=int, default=2)
+            choice = click.prompt("\nSelect voice engine", type=int, default=3 if festival_available else 2)
             if 1 <= choice <= max_choice:
                 break
             click.echo(f"Please enter a number between 1 and {max_choice}")
@@ -41,38 +41,11 @@ def prompt_voice_settings():
     voice_types = ['basic', 'enhanced', 'festival']
     voice_type = voice_types[choice - 1]
     
-    # Accent selection
-    click.echo("\nAvailable accents:")
-    click.echo("1. en-us - American English")
-    click.echo("2. en-gb - British English")
-    click.echo("3. en-au - Australian English")
+    # Fixed settings for optimal quality
+    accent = 'en-us'  # American English
+    voice_rate = 250  # Fast, clear speech
     
-    while True:
-        try:
-            accent_choice = click.prompt("\nSelect accent", type=int, default=1)
-            if 1 <= accent_choice <= 3:
-                break
-            click.echo("Please enter 1, 2, or 3")
-        except click.Abort:
-            raise click.ClickException("Aborted by user")
-    
-    accents = ['en-us', 'en-gb', 'en-au']
-    accent = accents[accent_choice - 1]
-    
-    # Voice rate selection
-    click.echo("\nSpeech rate options:")
-    click.echo("• Slow: 120-150 WPM")
-    click.echo("• Normal: 180-200 WPM")
-    click.echo("• Fast: 220-250 WPM")
-    
-    try:
-        voice_rate = click.prompt("\nEnter speech rate in words per minute", type=int, default=180)
-        if voice_rate < 80:
-            voice_rate = 80
-        elif voice_rate > 400:
-            voice_rate = 400
-    except click.Abort:
-        raise click.ClickException("Aborted by user")
+    click.echo(f"\n⚙️  Using: {accent.upper()} accent, {voice_rate} WPM")
     
     return voice_type, accent, voice_rate
 
